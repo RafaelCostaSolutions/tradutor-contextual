@@ -137,7 +137,7 @@ lib/
   alignment/   embeddings (NLContextualEmbedding / ONNX) e similaridade
   services/    orquestração frase a frase + persistência JSON local
   ui/          tela única: Traduzir / Salvos / Histórico
-ios_native/    canal Swift NLContextualEmbedding + Podfile iOS 18.0
+ios_native/    canal Swift NLContextualEmbedding (iOS 18.0, SwiftPM)
 windows_helper/ helper .NET (Bergamot + ONNX), protocolo e smoke test
 scripts/       integração iOS sobre o Runner gerado
 .github/workflows/  build Windows e build iOS sem assinatura (grátis)

@@ -22,3 +22,7 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # Flutter atual usa Swift Package Manager no iOS; o plugin ML Kit
+  # também. Isto evita depender da configuração global do runner.
+  config:
+    enable-swift-package-manager: true

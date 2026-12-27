@@ -12,6 +12,7 @@ on:
       - "test/**"
       - "windows_helper/**"
       - "pubspec.yaml"
+      - "analysis_options.yaml"
       - ".github/workflows/build-windows.yml"
 
 concurrency:
@@ -76,9 +77,15 @@ jobs:
         run: flutter pub get
 
       - name: Analisar e testar
+        shell: pwsh
         run: |
-          flutter analyze
+          # Infos de depreciação não barram; erros de análise barram.
+          # Sem checar $LASTEXITCODE, o PowerShell mascarava a falha
+          # do analyze quando o flutter test passava depois.
+          flutter analyze --no-fatal-infos
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           flutter test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Compilar Windows (release)
         run: flutter build windows --release

@@ -41,12 +41,15 @@ jobs:
 
       - name: Baixar dependências
         run: |
-          flutter config --enable-swift-package-manager || true
+          flutter config --enable-swift-package-manager
           flutter pub get
+          # Regenera a configuração iOS já com o deployment target
+          # 18.0 aplicado ao projeto Xcode (Swift Package Manager).
+          flutter build ios --config-only
 
       - name: Analisar e testar
         run: |
-          flutter analyze
+          flutter analyze --no-fatal-infos
           flutter test
 
       - name: Compilar iOS sem assinatura

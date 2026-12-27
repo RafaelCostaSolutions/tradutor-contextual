@@ -26,5 +26,6 @@ models/
 *.zip
 
 # Sistema
+__pycache__/
 .DS_Store
 Thumbs.db

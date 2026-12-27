@@ -63,7 +63,7 @@ class _UnavailableEngine implements TranslationEngine {
   }
 
   @override
-  Future<never> translateSentence(sentence, source, target) async {
+  Future<Never> translateSentence(sentence, source, target) async {
     throw const TranslationException('Sem motor de tradução nesta plataforma.');
   }
 
