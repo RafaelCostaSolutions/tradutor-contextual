@@ -19,6 +19,10 @@ import sys
 import tempfile
 from pathlib import Path
 
+# Console do Windows pode estar em cp1252; força UTF-8 para as setas/acentos.
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 
 class Helper:
     def __init__(self, executable: str, work_dir: Path) -> None:
