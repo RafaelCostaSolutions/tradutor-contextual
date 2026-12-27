@@ -10,9 +10,18 @@ on:
   push:
     branches: [main]
 
+concurrency:
+  group: build-ios-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-ios:
-    runs-on: macos-latest
+    # Runner Intel de propósito: em dez/2026 os Macs Apple Silicon
+    # do GitHub estão sem capacidade e jobs macos-latest são
+    # cancelados após ~15 min na fila, sem rodar nenhum passo.
+    # O pool Intel pega máquina rápido e o Xcode 26 dele compila
+    # para iPhone (arm64) normalmente.
+    runs-on: macos-26-intel
     steps:
       - name: Baixar o código
         uses: actions/checkout@v4
