@@ -43,7 +43,8 @@ por `scripts/apply_ios_integration.py`, que faz três coisas:
 4. O Swift Package Manager já vem ativado no `pubspec.yaml`
    (`flutter.config.enable-swift-package-manager: true`), que é o
    caminho do plugin do ML Kit. Depois de mudar o deployment
-   target, rode `flutter build ios --config-only`.
+   target, rode `flutter build ios --config-only --no-codesign`
+   (sem `--no-codesign`, até o config-only exige certificado).
 5. Compile sem assinatura (para sideload):
    `flutter build ios --release --no-codesign`
    e empacote `build/ios/iphoneos/Runner.app` em `Payload/` dentro de

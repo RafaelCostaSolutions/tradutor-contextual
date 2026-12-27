@@ -54,7 +54,9 @@ jobs:
           flutter pub get
           # Regenera a configuração iOS já com o deployment target
           # 18.0 aplicado ao projeto Xcode (Swift Package Manager).
-          flutter build ios --config-only
+          # --no-codesign é obrigatório: sem ele, mesmo o config-only
+          # exige certificado de desenvolvimento no runner.
+          flutter build ios --config-only --no-codesign
 
       - name: Analisar e testar
         run: |
