@@ -17,8 +17,8 @@ internal sealed class Helper(string modelsDir, string embeddingsDir) : IDisposab
     private readonly Embeddings _embeddings = new(embeddingsDir);
 
     // Cache de serviços Bergamot por cadeia de direções (1 direção
-    // direta ou 2 no pivô pelo inglês). No máximo 2 cadeias carregadas
-    // para não segurar memória à toa no desktop.
+    // direta ou 2 no pivô pelo inglês). Só 1 cadeia carregada: PC de
+    // usuário pode ter 4 GB de RAM no total.
     private readonly Dictionary<string, BlockingService> _services = new();
     private readonly List<string> _serviceOrder = [];
 
@@ -190,7 +190,7 @@ internal sealed class Helper(string modelsDir, string embeddingsDir) : IDisposab
         }
         _services[key] = service;
         _serviceOrder.Add(key);
-        while (_serviceOrder.Count > 2)
+        while (_serviceOrder.Count > 1)
         {
             var oldest = _serviceOrder[0];
             _serviceOrder.RemoveAt(0);

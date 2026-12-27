@@ -175,8 +175,14 @@ internal sealed class Embeddings(string embeddingsDir) : IDisposable
                 Path.Combine(ModelDir, "sentencepiece.bpe.model"));
             _tokenizer = SentencePieceTokenizer.Create(
                 stream, addBeginningOfSentence: true, addEndOfSentence: true);
+            using var options = new SessionOptions
+            {
+                // PC fraco/pouca RAM: poucas threads bastam por frase.
+                IntraOpNumThreads = 2,
+                InterOpNumThreads = 1,
+            };
             _session = new InferenceSession(
-                Path.Combine(ModelDir, "model_int8.onnx"));
+                Path.Combine(ModelDir, "model_int8.onnx"), options);
         }
         catch (Exception error)
         {

@@ -43,6 +43,14 @@ internal static class Program
             Environment.SetEnvironmentVariable(
                 "MKL_ENABLE_INSTRUCTIONS", "SSE4_2");
         }
+        // PC de usuário pode ter pouca RAM/núcleos (ex.: 4 GB, 2 núcleos):
+        // limita threads do MKL/OpenMP para não disputar memória nem
+        // travar a máquina durante a tradução frase por frase.
+        foreach (var name in new[] { "MKL_NUM_THREADS", "OMP_NUM_THREADS" })
+        {
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(name)))
+                Environment.SetEnvironmentVariable(name, "2");
+        }
 
         Console.InputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
         Console.OutputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);

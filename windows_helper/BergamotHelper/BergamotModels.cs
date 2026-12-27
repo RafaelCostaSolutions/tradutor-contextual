@@ -117,7 +117,9 @@ internal sealed class BergamotModels(string modelsDir)
             "workspace: 128",
             "max-length-factor: 2.0",
             "skip-cost: true",
-            "cpu-threads: 0",
+            // 0 usaria todos os núcleos; 2 basta frase por frase e
+            // respeita PC fraco com pouca RAM.
+            "cpu-threads: 2",
             "quiet: true",
             "quiet-translation: true",
             // Modelos "alphas" usam int8shiftAlphaAll; os demais,
