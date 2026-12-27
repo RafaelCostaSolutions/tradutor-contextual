@@ -32,11 +32,32 @@ class TranslatorService {
     AppLanguage target, {
     void Function(String messagePt)? onProgress,
   }) async {
+    onProgress?.call(
+      'Etapa 1 de 2: baixando os pacotes de tradução de '
+      '${source.labelPt} e ${target.labelPt} (uma vez só, com '
+      'internet). Pode demorar alguns minutos; aguarde sem fechar '
+      'o app…',
+    );
     await engine.ensureModels(source, target, onProgress: onProgress);
     // Assets de embedding são opcionais: sem eles, o alinhamento cai
     // para a estimativa posicional (rotulada). Não bloqueia o uso.
-    await embeddings.ensureAssets(source);
-    await embeddings.ensureAssets(target);
+    // Mas o download é grande (~123 MB no Windows): a etapa precisa
+    // aparecer na tela, senão parece que o app travou.
+    onProgress?.call(
+      'Etapa 2 de 2: baixando o modelo de alinhamento palavra a '
+      'palavra (uma vez só, cerca de 123 MB no Windows). Pode '
+      'demorar alguns minutos; aguarde sem fechar o app…',
+    );
+    final sourceReady = await embeddings.ensureAssets(source);
+    final targetReady = await embeddings.ensureAssets(target);
+    onProgress?.call(
+      sourceReady && targetReady
+          ? 'Pacotes prontos. Agora traduz offline.'
+          : 'Pacotes de tradução prontos. O alinhamento preciso não '
+                'baixou desta vez; a tradução funciona com estimativa '
+                'rotulada. Toque em "Baixar pacotes offline" com '
+                'internet para tentar de novo.',
+    );
   }
 
   Future<List<SentencePair>> translateText(
@@ -44,7 +65,23 @@ class TranslatorService {
     AppLanguage source,
     AppLanguage target, {
     void Function(int done, int total)? onProgress,
+    void Function(String messagePt)? onStatusMessage,
   }) async {
+    // Traduzir sem pacotes baixados não pode falhar em silêncio:
+    // baixa antes, com progresso visível, e só então traduz.
+    if (source != target) {
+      final status = await engine.status(source, target);
+      if (!status.available) {
+        throw TranslationException(status.messagePt);
+      }
+      if (!status.modelsReady) {
+        onStatusMessage?.call(
+          'Os pacotes deste par de idiomas ainda não foram baixados. '
+          'Baixando agora (uma vez só, com internet)…',
+        );
+        await ensureModels(source, target, onProgress: onStatusMessage);
+      }
+    }
     final sentences = splitSentences(text);
     final results = <SentencePair>[];
     for (var i = 0; i < sentences.length; i++) {

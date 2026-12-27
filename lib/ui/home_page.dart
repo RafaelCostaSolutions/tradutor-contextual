@@ -39,6 +39,11 @@ class _HomePageState extends State<HomePage> {
   bool _busy = false;
   String? _statusMessage;
   String? _progressMessage;
+
+  /// Erro persistente na tela. SnackBar some em segundos e o usuário
+  /// fica sem saber o que houve (relato real de 27/12/2026).
+  String? _errorMessage;
+  int _statusGeneration = 0;
   List<SentencePair> _sentences = const [];
   int? _selectedSentenceIndex;
   List<SavedItem> _saved = const [];
@@ -75,9 +80,19 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _refreshStatus() async {
-    final status = await _service.status(_source, _target);
-    if (!mounted) return;
-    setState(() => _statusMessage = status.messagePt);
+    // Status nunca compete com download/tradução nem sobrescreve um
+    // resultado mais novo com um antigo.
+    if (_busy) return;
+    final generation = ++_statusGeneration;
+    final source = _source;
+    final target = _target;
+    try {
+      final status = await _service.status(source, target);
+      if (!mounted || generation != _statusGeneration || _busy) return;
+      setState(() => _statusMessage = status.messagePt);
+    } catch (_) {
+      // Status é só informativo; erro de verdade aparece ao agir.
+    }
   }
 
   void _showMessage(String message) {
@@ -88,7 +103,11 @@ class _HomePageState extends State<HomePage> {
   Future<void> _downloadModels() async {
     setState(() {
       _busy = true;
-      _progressMessage = 'Preparando download dos pacotes…';
+      _errorMessage = null;
+      _progressMessage =
+          'Preparando download dos pacotes… Na primeira vez pode '
+          'demorar alguns minutos, com internet. Aguarde sem fechar '
+          'o app.';
     });
     try {
       await _service.ensureModels(
@@ -98,16 +117,30 @@ class _HomePageState extends State<HomePage> {
           if (mounted) setState(() => _progressMessage = message);
         },
       );
-      await _refreshStatus();
-      if (mounted) _showMessage('Pacotes prontos. Agora traduz offline.');
+      if (mounted) {
+        setState(
+          () => _statusMessage =
+              'Pacotes de ${_source.labelPt} e ${_target.labelPt} '
+              'prontos neste computador. Traduz offline.',
+        );
+      }
     } on TranslationException catch (error) {
-      if (mounted) _showMessage(error.messagePt);
+      if (mounted) setState(() => _errorMessage = error.messagePt);
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _errorMessage =
+              'Não consegui baixar os pacotes: $error. Confira a '
+              'internet e tente de novo.',
+        );
+      }
     } finally {
       if (mounted) {
         setState(() {
           _busy = false;
           _progressMessage = null;
         });
+        _refreshStatus();
       }
     }
   }
@@ -120,6 +153,7 @@ class _HomePageState extends State<HomePage> {
     }
     setState(() {
       _busy = true;
+      _errorMessage = null;
       _progressMessage = 'Traduzindo frase por frase…';
       _selection.clear();
       _selectedSentenceIndex = null;
@@ -135,6 +169,9 @@ class _HomePageState extends State<HomePage> {
               () => _progressMessage = 'Traduzindo frase $done de $total…',
             );
           }
+        },
+        onStatusMessage: (message) {
+          if (mounted) setState(() => _progressMessage = message);
         },
       );
       final entry = HistoryEntry(
@@ -153,13 +190,22 @@ class _HomePageState extends State<HomePage> {
         _history = history;
       });
     } on TranslationException catch (error) {
-      if (mounted) _showMessage(error.messagePt);
+      if (mounted) setState(() => _errorMessage = error.messagePt);
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _errorMessage =
+              'Não consegui traduzir: $error. Tente de novo; se '
+              'continuar, feche e abra o app.',
+        );
+      }
     } finally {
       if (mounted) {
         setState(() {
           _busy = false;
           _progressMessage = null;
         });
+        _refreshStatus();
       }
     }
   }
@@ -288,6 +334,36 @@ class _HomePageState extends State<HomePage> {
             const SizedBox(height: 8),
             Text(_progressMessage!),
           ],
+        ],
+        if (_errorMessage != null) ...[
+          const SizedBox(height: 16),
+          Card(
+            color: Theme.of(context).colorScheme.errorContainer,
+            child: ListTile(
+              leading: Icon(
+                Icons.error_outline,
+                color: Theme.of(context).colorScheme.onErrorContainer,
+              ),
+              title: Text(
+                'Algo deu errado',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onErrorContainer,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              subtitle: Text(
+                _errorMessage!,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onErrorContainer,
+                ),
+              ),
+              trailing: IconButton(
+                tooltip: 'Fechar aviso',
+                icon: const Icon(Icons.close),
+                onPressed: () => setState(() => _errorMessage = null),
+              ),
+            ),
+          ),
         ],
         if (_statusMessage != null) ...[
           const SizedBox(height: 16),

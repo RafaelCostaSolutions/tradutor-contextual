@@ -58,14 +58,14 @@ class WindowsHelperEngine implements TranslationEngine {
     void Function(String messagePt)? onProgress,
   }) async {
     onProgress?.call(
-      'Baixando modelos Bergamot de ${source.labelPt} e '
-      '${target.labelPt} (uma vez só, com internet)…',
+      'Etapa 1 de 2: baixando modelos Bergamot de ${source.labelPt} '
+      'e ${target.labelPt} (uma vez só, com internet). Pode demorar '
+      'alguns minutos; aguarde sem fechar o app…',
     );
     await _client.call('ensureModels', {
       'source': source.code,
       'target': target.code,
     }, timeout: const Duration(minutes: 30));
-    onProgress?.call('Modelos prontos. Agora traduz offline.');
   }
 
   @override

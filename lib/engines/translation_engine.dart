@@ -20,8 +20,11 @@ class EngineStatus {
 }
 
 class TranslationException implements Exception {
-  const TranslationException(this.messagePt);
+  const TranslationException(this.messagePt, {this.code});
   final String messagePt;
+
+  /// Código técnico opcional (ex.: MODELS_NOT_DOWNLOADED do helper).
+  final String? code;
   @override
   String toString() => messagePt;
 }
