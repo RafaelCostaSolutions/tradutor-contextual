@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Helper local do Windows do Tradutor Contextual.
+    Publicado self-contained (win-x64) pelo GitHub Actions, gratuito
+    (dotnet publish, Release, runtime win-x64, self-contained).
+    O executável gerado é bergamot_helper.exe, ao lado do app Flutter
+    em windows_helper/. Protocolo: ../protocol.md (JSON por linha).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>bergamot_helper</AssemblyName>
+    <RootNamespace>BergamotHelper</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Sem trimming: System.Text.Json + P/Invoke não combinam com ele. -->
+    <PublishTrimmed>false</PublishTrimmed>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Bergamot (Firefox Translations) via wrapper C# MPL-2.0.
+         O pacote já traz a DLL nativa win-x64 (bergamot.dll). -->
+    <PackageReference Include="BergamotTranslatorSharp" Version="0.7.0" />
+    <!-- Embeddings multilíngues ONNX (paraphrase-multilingual-MiniLM-L12-v2). -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
+    <!-- Tokenizer SentencePiece (lê o sentencepiece.bpe.model do modelo). -->
+    <PackageReference Include="Microsoft.ML.Tokenizers" Version="2.0.1" />
+  </ItemGroup>
+
+</Project>

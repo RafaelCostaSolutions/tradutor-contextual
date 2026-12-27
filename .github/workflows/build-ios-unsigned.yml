@@ -1,0 +1,67 @@
+name: Build iOS sem assinatura (grátis, sideload)
+
+# Compila num runner macOS do GitHub Actions e gera um .ipa SEM
+# assinatura. A assinatura é feita depois, no seu Windows, com seu
+# Apple ID gratuito via AltStore (renova a cada 7 dias).
+# Roda ao subir código na main e também manualmente. Em repositório
+# público é gratuito; em privado, minutos de macOS contam 10x na cota.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Instalar Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Gerar pasta ios/ sem apagar o código do app
+        run: |
+          cp -R lib lib_backup
+          cp -R test test_backup
+          cp pubspec.yaml pubspec_backup.yaml
+          cp analysis_options.yaml analysis_options_backup.yaml
+          flutter create --platforms=ios --project-name tradutor_contextual --org br.local .
+          rm -rf lib test
+          mv lib_backup lib
+          mv test_backup test
+          mv pubspec_backup.yaml pubspec.yaml
+          mv analysis_options_backup.yaml analysis_options.yaml
+
+      - name: Aplicar integração iOS (iOS 18 + NLContextualEmbedding)
+        run: python3 scripts/apply_ios_integration.py
+
+      - name: Baixar dependências
+        run: |
+          flutter config --enable-swift-package-manager || true
+          flutter pub get
+
+      - name: Analisar e testar
+        run: |
+          flutter analyze
+          flutter test
+
+      - name: Compilar iOS sem assinatura
+        run: flutter build ios --release --no-codesign
+
+      - name: Empacotar .ipa sem assinatura
+        run: |
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -r tradutor-contextual-ios-unsigned.ipa Payload
+          rm -rf Payload
+
+      - name: Publicar artefato para download
+        uses: actions/upload-artifact@v4
+        with:
+          name: tradutor-contextual-ios-unsigned
+          path: tradutor-contextual-ios-unsigned.ipa
+          if-no-files-found: error

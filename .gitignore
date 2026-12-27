@@ -1,0 +1,30 @@
+# Flutter/Dart
+.dart_tool/
+.packages
+build/
+pubspec.lock
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# Plataformas geradas localmente pelos workflows (flutter create)
+# Descomente se preferir versionar ios/ e windows/ gerados:
+# ios/
+# windows/
+
+# .NET (helper do Windows) e saídas dos workflows
+**/bin/
+**/obj/
+helper_publish/
+.smoke-models/
+
+# Modelos baixados (nunca versionar: são grandes e têm licença própria)
+models/
+*.bin
+*.spm
+*.onnx
+*.ipa
+*.zip
+
+# Sistema
+.DS_Store
+Thumbs.db

@@ -1,0 +1,24 @@
+name: tradutor_contextual
+description: "Tradutor contextual pessoal e gratuito: clique numa palavra ou selecione um trecho para ver a tradução no contexto da frase. iPhone XR (iOS 18) e Windows 11, offline após baixar os pacotes."
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # ML Kit on-device (iOS/Android). No Windows o motor é o helper Bergamot;
+  # este pacote só é chamado no iOS (ver lib/engines/engine_factory.dart).
+  google_mlkit_translation: ^1.0.1
+  # Pasta de dados do app (histórico e salvos em JSON local).
+  path_provider: ^2.1.5
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

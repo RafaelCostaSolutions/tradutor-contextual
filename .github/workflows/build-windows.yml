@@ -1,0 +1,101 @@
+name: Build Windows (grátis)
+
+# Repositório público = GitHub Actions gratuito. Dispara sozinho em
+# push na main quando o código do app/helper muda, e também pode ser
+# rodado manualmente na aba Actions (Run workflow).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "lib/**"
+      - "test/**"
+      - "windows_helper/**"
+      - "pubspec.yaml"
+      - ".github/workflows/build-windows.yml"
+
+concurrency:
+  group: build-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Instalar .NET 8 (helper Bergamot)
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Compilar helper Bergamot + embeddings (win-x64, self-contained)
+        shell: pwsh
+        run: |
+          dotnet publish windows_helper/BergamotHelper/BergamotHelper.csproj `
+            -c Release -r win-x64 --self-contained true -o helper_publish
+          # Arquivos de desenvolvimento não vão no zip do usuário.
+          Remove-Item helper_publish/*.pdb, helper_publish/*.lib -ErrorAction SilentlyContinue
+          Get-ChildItem helper_publish/bergamot_helper.exe, helper_publish/bergamot.dll, helper_publish/onnxruntime.dll
+
+      - name: Cache dos modelos do smoke test
+        uses: actions/cache@v4
+        with:
+          path: .smoke-models
+          key: smoke-models-fr-pt-embeddings-v1
+
+      - name: Smoke test do helper (tradução real + embeddings)
+        shell: pwsh
+        run: |
+          python windows_helper/smoke_test.py `
+            helper_publish/bergamot_helper.exe .smoke-models
+
+      - name: Instalar Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Gerar pasta windows/ sem apagar o código do app
+        shell: pwsh
+        run: |
+          Copy-Item lib lib_backup -Recurse
+          Copy-Item test test_backup -Recurse
+          Copy-Item pubspec.yaml pubspec_backup.yaml
+          Copy-Item analysis_options.yaml analysis_options_backup.yaml
+          flutter create --platforms=windows --project-name tradutor_contextual --org br.local .
+          Remove-Item lib -Recurse -Force
+          Move-Item lib_backup lib
+          Remove-Item test -Recurse -Force
+          Move-Item test_backup test
+          Move-Item pubspec_backup.yaml pubspec.yaml -Force
+          Move-Item analysis_options_backup.yaml analysis_options.yaml -Force
+
+      - name: Baixar dependências
+        run: flutter pub get
+
+      - name: Analisar e testar
+        run: |
+          flutter analyze
+          flutter test
+
+      - name: Compilar Windows (release)
+        run: flutter build windows --release
+
+      - name: Empacotar app + helper em zip
+        shell: pwsh
+        run: |
+          $release = "build/windows/x64/runner/Release"
+          New-Item -ItemType Directory -Force "$release/windows_helper" | Out-Null
+          Copy-Item helper_publish/* "$release/windows_helper/" -Recurse
+          Copy-Item windows_helper/protocol.md "$release/windows_helper/"
+          Compress-Archive -Path "$release/*" -DestinationPath tradutor-contextual-windows.zip
+          Get-Item tradutor-contextual-windows.zip | Select-Object Name, Length
+
+      - name: Publicar artefato para download
+        uses: actions/upload-artifact@v4
+        with:
+          name: tradutor-contextual-windows
+          path: tradutor-contextual-windows.zip
+          if-no-files-found: error
