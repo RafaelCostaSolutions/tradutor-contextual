@@ -30,6 +30,20 @@ internal static class Program
 
     private static async Task<int> Main(string[] args)
     {
+        // A bergamot.dll embute o Intel MKL. Num PC de usuário, o
+        // despacho automático pode escolher caminho AVX512/AVX2 que o
+        // processador não sustenta e a DLL falha ao inicializar
+        // (0x8007045A). Forçar SSE4_2 antes de qualquer carga da DLL
+        // nativa é o caminho conservador: traduz um pouco mais devagar,
+        // mas carrega em praticamente qualquer x64. Em CPU não-Intel a
+        // variável é ignorada pelo MKL. Respeita valor já definido.
+        if (string.IsNullOrEmpty(
+                Environment.GetEnvironmentVariable("MKL_ENABLE_INSTRUCTIONS")))
+        {
+            Environment.SetEnvironmentVariable(
+                "MKL_ENABLE_INSTRUCTIONS", "SSE4_2");
+        }
+
         Console.InputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
         Console.OutputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
@@ -65,6 +79,30 @@ internal static class Program
             await Console.Out.FlushAsync();
         }
         return 0;
+    }
+
+    /// <summary>
+    /// Mensagem em português simples quando uma DLL nativa não carrega
+    /// no PC do usuário, com o passo concreto em vez do erro cru.
+    /// O pacote já leva o runtime Visual C++ ao lado do app/helper;
+    /// isto é só a rede de segurança se ainda assim falhar.
+    /// </summary>
+    internal static string NativeLoadMessage(string what, Exception error)
+    {
+        var detail = HelperException.Describe(error);
+        var looksLikeLoadFailure =
+            error is DllNotFoundException
+            || detail.Contains("Unable to load DLL", StringComparison.OrdinalIgnoreCase)
+            || detail.Contains("0x8007045A", StringComparison.OrdinalIgnoreCase);
+        if (!looksLikeLoadFailure)
+            return $"Não deu para carregar {what}: {detail}";
+        return $"O motor de tradução não carregou neste computador ({what}). " +
+            "Feche o app, extraia o zip inteiro de novo numa pasta e abra " +
+            "o tradutor_contextual.exe de dentro dela. Se continuar, " +
+            "instale o Microsoft Visual C++ Redistributable 2015-2022 x64 " +
+            "(arquivo vc_redist.x64.exe, site oficial da Microsoft), " +
+            "reinicie o PC e tente outra vez. " +
+            $"Detalhe técnico: {detail}";
     }
 
     internal static JsonObject Error(JsonNode? id, string code, string messagePt) =>

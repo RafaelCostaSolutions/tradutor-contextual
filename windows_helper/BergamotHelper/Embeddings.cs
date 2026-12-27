@@ -182,7 +182,8 @@ internal sealed class Embeddings(string embeddingsDir) : IDisposable
         {
             throw new HelperException(
                 "EMBEDDINGS_ERROR",
-                $"Não deu para carregar o modelo de embeddings: {HelperException.Describe(error)}");
+                Program.NativeLoadMessage(
+                    "o modelo de alinhamento (embeddings)", error));
         }
     }
 

@@ -40,6 +40,36 @@ jobs:
           Remove-Item helper_publish/*.pdb, helper_publish/*.lib -ErrorAction SilentlyContinue
           Get-ChildItem helper_publish/bergamot_helper.exe, helper_publish/bergamot.dll, helper_publish/onnxruntime.dll
 
+      - name: Empacotar runtime Visual C++ ao lado do helper (PC limpo)
+        shell: pwsh
+        run: |
+          # onnxruntime.dll e o exe do app importam o runtime VC++;
+          # sem ele no zip, só funciona em PC com Visual Studio/redist
+          # instalado (foi o erro no PC do usuário). Copia app-local do
+          # redist do Visual Studio do runner, nunca de site aleatório.
+          $crtDirs = Get-ChildItem "C:\Program Files\Microsoft Visual Studio\*\*\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory -ErrorAction SilentlyContinue |
+            Sort-Object FullName -Descending
+          if (-not $crtDirs) { throw "Pasta VC Redist CRT não encontrada no runner" }
+          $crt = $crtDirs[0].FullName
+          Write-Host "VC redist: $crt"
+          $required = @("msvcp140.dll", "msvcp140_1.dll", "vcruntime140.dll", "vcruntime140_1.dll")
+          $optional = @("msvcp140_2.dll", "concrt140.dll")
+          foreach ($dll in $required) {
+            $src = Join-Path $crt $dll
+            if (-not (Test-Path $src)) { throw "DLL obrigatória ausente no redist: $dll" }
+            Copy-Item $src helper_publish/
+          }
+          foreach ($dll in $optional) {
+            $src = Join-Path $crt $dll
+            if (Test-Path $src) { Copy-Item $src helper_publish/ }
+          }
+          $ompDirs = Get-ChildItem "C:\Program Files\Microsoft Visual Studio\*\*\VC\Redist\MSVC\*\x64\Microsoft.VC*.OpenMP" -Directory -ErrorAction SilentlyContinue |
+            Sort-Object FullName -Descending
+          if ($ompDirs -and (Test-Path (Join-Path $ompDirs[0].FullName "vcomp140.dll"))) {
+            Copy-Item (Join-Path $ompDirs[0].FullName "vcomp140.dll") helper_publish/
+          }
+          Get-ChildItem helper_publish/msvcp140.dll, helper_publish/msvcp140_1.dll, helper_publish/vcruntime140.dll, helper_publish/vcruntime140_1.dll
+
       - name: Cache dos modelos do smoke test
         uses: actions/cache@v4
         with:
@@ -90,13 +120,49 @@ jobs:
       - name: Compilar Windows (release)
         run: flutter build windows --release
 
-      - name: Empacotar app + helper em zip
+      - name: Montar pacote final (app + helper + runtime VC++)
         shell: pwsh
         run: |
           $release = "build/windows/x64/runner/Release"
           New-Item -ItemType Directory -Force "$release/windows_helper" | Out-Null
           Copy-Item helper_publish/* "$release/windows_helper/" -Recurse
           Copy-Item windows_helper/protocol.md "$release/windows_helper/"
+          # O exe do Flutter também importa o runtime VC++: mesma
+          # cópia app-local na raiz do pacote.
+          foreach ($dll in @("msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "vcruntime140.dll", "vcruntime140_1.dll", "concrt140.dll", "vcomp140.dll")) {
+            $src = "helper_publish/$dll"
+            if (Test-Path $src) { Copy-Item $src "$release/" }
+          }
+          Get-ChildItem "$release/msvcp140.dll", "$release/vcruntime140.dll", "$release/windows_helper/msvcp140.dll", "$release/windows_helper/vcruntime140.dll"
+
+      - name: Auditoria de dependências nativas (teste PC limpo)
+        shell: pwsh
+        run: |
+          # Falha o build se alguma DLL nativa importar dependência
+          # ausente do pacote e fora das DLLs de sistema. É a garantia
+          # principal: o runner tem Visual Studio e mascara falta de
+          # runtime num smoke test comum.
+          python windows_helper/audit_native_deps.py build/windows/x64/runner/Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Smoke test do pacote final com PATH limpo
+        shell: pwsh
+        run: |
+          # Roda o helper da pasta final empacotada (não da pasta de
+          # publish), com PATH mínimo para não herdar runtimes de
+          # desenvolvedor do runner. Limite honesto: o System32 do
+          # runner ainda tem runtimes; a auditoria acima é quem prova
+          # que o zip se sustenta sozinho.
+          $python = (Get-Command python).Source
+          $env:PATH = "C:\Windows\System32;C:\Windows"
+          & $python windows_helper/smoke_test.py `
+            build/windows/x64/runner/Release/windows_helper/bergamot_helper.exe .smoke-models
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Empacotar app + helper em zip
+        shell: pwsh
+        run: |
+          $release = "build/windows/x64/runner/Release"
           Compress-Archive -Path "$release/*" -DestinationPath tradutor-contextual-windows.zip
           Get-Item tradutor-contextual-windows.zip | Select-Object Name, Length
 

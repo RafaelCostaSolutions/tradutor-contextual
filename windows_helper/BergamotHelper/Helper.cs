@@ -184,8 +184,9 @@ internal sealed class Helper(string modelsDir, string embeddingsDir) : IDisposab
         {
             throw new HelperException(
                 "ENGINE_ERROR",
-                "Não deu para carregar o modelo Bergamot " +
-                $"({string.Join(", ", directions)}): {HelperException.Describe(error)}");
+                Program.NativeLoadMessage(
+                    $"o modelo Bergamot ({string.Join(", ", directions)})",
+                    error));
         }
         _services[key] = service;
         _serviceOrder.Add(key);
